@@ -11941,4 +11941,78 @@ local script = G2L["1ff"];
 end;
 task.spawn(C_1ff);
 
+-- круглая кнопка: открыть или скрыть окно
+G2L["zs_circle"] = Instance.new("TextButton", G2L["1"]);
+G2L["zs_circle"]["ZIndex"] = 1000000000;
+G2L["zs_circle"]["Name"] = [[circle_toggle]];
+G2L["zs_circle"]["Size"] = UDim2.new(0, 38, 0, 38);
+G2L["zs_circle"]["Position"] = UDim2.new(0, 24, 0, 24);
+G2L["zs_circle"]["BackgroundColor3"] = Color3.fromRGB(31, 33, 48);
+G2L["zs_circle"]["BackgroundTransparency"] = 0.12;
+G2L["zs_circle"]["BorderColor3"] = Color3.fromRGB(0, 0, 0);
+G2L["zs_circle"]["BorderSizePixel"] = 0;
+G2L["zs_circle"]["TextColor3"] = Color3.fromRGB(205, 208, 220);
+G2L["zs_circle"]["TextSize"] = 16;
+G2L["zs_circle"]["FontFace"] = Font.new([[rbxasset://fonts/families/Arial.json]], Enum.FontWeight.Bold, Enum.FontStyle.Normal);
+G2L["zs_circle"]["Text"] = [[]];
+G2L["zs_circle"]["AutoButtonColor"] = false;
+
+G2L["zs_circle_corner"] = Instance.new("UICorner", G2L["zs_circle"]);
+G2L["zs_circle_corner"]["CornerRadius"] = UDim.new(1, 0);
+
+G2L["zs_circle_stroke"] = Instance.new("UIStroke", G2L["zs_circle"]);
+G2L["zs_circle_stroke"]["Color"] = Color3.fromRGB(88, 94, 120);
+G2L["zs_circle_stroke"]["Transparency"] = 0.35;
+G2L["zs_circle_stroke"]["Thickness"] = 1;
+G2L["zs_circle_stroke"]["ApplyStrokeMode"] = Enum.ApplyStrokeMode.Border;
+
+G2L["zs_circle_dot"] = Instance.new("Frame", G2L["zs_circle"]);
+G2L["zs_circle_dot"]["Name"] = [[dot]];
+G2L["zs_circle_dot"]["Size"] = UDim2.new(0, 8, 0, 8);
+G2L["zs_circle_dot"]["Position"] = UDim2.new(0.5, -4, 0.5, -4);
+G2L["zs_circle_dot"]["BackgroundColor3"] = Color3.fromRGB(150, 156, 178);
+G2L["zs_circle_dot"]["BackgroundTransparency"] = 0.08;
+G2L["zs_circle_dot"]["BorderSizePixel"] = 0;
+
+G2L["zs_circle_dot_corner"] = Instance.new("UICorner", G2L["zs_circle_dot"]);
+G2L["zs_circle_dot_corner"]["CornerRadius"] = UDim.new(1, 0);
+
+G2L["zs_circle_script"] = Instance.new("LocalScript", G2L["zs_circle"]);
+G2L["zs_circle_script"]["Name"] = [[toggle]];
+
+local function C_zs_circle_toggle()
+	local script = G2L["zs_circle_script"];
+	local button = script.Parent;
+	local main = G2L["2"];
+
+	if not main then
+		return;
+	end
+
+	local dot = button:FindFirstChild("dot");
+
+	local function set_state(open)
+		main.Visible = open;
+
+		if dot then
+			if open then
+				dot.BackgroundColor3 = Color3.fromRGB(126, 132, 154);
+			else
+				dot.BackgroundColor3 = Color3.fromRGB(184, 190, 208);
+			end
+		end
+	end;
+
+	button.MouseButton1Click:Connect(function()
+		set_state(not main.Visible);
+	end);
+
+	main:GetPropertyChangedSignal("Visible"):Connect(function()
+		set_state(main.Visible);
+	end);
+
+	set_state(main.Visible);
+end;
+task.spawn(C_zs_circle_toggle);
+
 return G2L["1"], require;
