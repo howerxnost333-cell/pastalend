@@ -8,7 +8,20 @@
 ]=]
 
 -- Instances: 513 | Scripts: 108 | Modules: 0 | Tags: 0
-local G2L = {};
+local G2L = {};-- wait for player before creating gui
+local PlayersService = game:GetService('Players')
+local localPlayer = PlayersService.LocalPlayer
+while not localPlayer do
+	task.wait(0.2)
+	localPlayer = PlayersService.LocalPlayer
+end
+
+local localPlayerGui = localPlayer:WaitForChild('PlayerGui', 30)
+if not localPlayerGui then
+	warn('pastalend: PlayerGui not found')
+	return
+end
+
 
 -- StarterGui.expa
 G2L["1"] = Instance.new("ScreenGui", game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"));
@@ -11941,4 +11954,71 @@ local script = G2L["1ff"];
 end;
 task.spawn(C_1ff);
 
+-- circle toggle: open/close main window
+pcall(function()
+	local gui = G2L['1']
+	local window = G2L['2']
+	if not gui or not window then
+		return
+	end
+
+	gui.Enabled = true
+	window.Visible = true
+
+	local button = Instance.new('TextButton')
+	button.Name = 'circle_toggle'
+	button.Size = UDim2.new(0, 36, 0, 36)
+	button.Position = UDim2.new(0, 22, 0, 22)
+	button.BackgroundColor3 = Color3.fromRGB(30, 32, 46)
+	button.BackgroundTransparency = 0.08
+	button.BorderSizePixel = 0
+	button.Text = ''
+	button.AutoButtonColor = false
+	button.ZIndex = 1000000000
+	button.Parent = gui
+
+	local corner = Instance.new('UICorner')
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = button
+
+	local stroke = Instance.new('UIStroke')
+	stroke.Color = Color3.fromRGB(86, 92, 118)
+	stroke.Transparency = 0.35
+	stroke.Thickness = 1
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = button
+
+	local dot = Instance.new('Frame')
+	dot.Name = 'dot'
+	dot.Size = UDim2.new(0, 8, 0, 8)
+	dot.Position = UDim2.new(0.5, -4, 0.5, -4)
+	dot.BackgroundColor3 = Color3.fromRGB(148, 154, 176)
+	dot.BackgroundTransparency = 0.05
+	dot.BorderSizePixel = 0
+	dot.Parent = button
+
+	local dotCorner = Instance.new('UICorner')
+	dotCorner.CornerRadius = UDim.new(1, 0)
+	dotCorner.Parent = dot
+
+	local function setDot(isOpen)
+		if isOpen then
+			dot.BackgroundColor3 = Color3.fromRGB(124, 130, 152)
+		else
+			dot.BackgroundColor3 = Color3.fromRGB(182, 188, 206)
+		end
+	end
+
+	button.MouseButton1Click:Connect(function()
+		local newState = not window.Visible
+		window.Visible = newState
+		setDot(newState)
+	end)
+
+	window:GetPropertyChangedSignal('Visible'):Connect(function()
+		setDot(window.Visible)
+	end)
+
+	setDot(window.Visible)
+end)
 return G2L["1"], require;
