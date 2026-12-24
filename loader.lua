@@ -1,51 +1,160 @@
---[[ pastalend loader ]]
+--[[ pastalend loader v2 ]]
 local Players = game:GetService("Players")
-local SOURCE_URL = "https://raw.githubusercontent.com/howerxnost333-cell/pastalend/main/CraftBlox_Source.lua?cache=" .. tostring(os.time())
+local HttpService = game:GetService("HttpService")
 
-local player
-repeat
-	task.wait()
-until Players.LocalPlayer ~= nil
-player = Players.LocalPlayer
+local BASE_URL = "https://raw.githubusercontent.com/howerxnost333-cell/pastalend/main/"
+local SOURCE_URL = BASE_URL .. "CraftBlox_Source.lua?cache=" .. tostring(os.time())
+
+local function isString(v)
+	return type(v) == "string"
+end
+
+local function fetch(url)
+	local runners = {}
+
+	if request then
+		table.insert(runners, function()
+			local response = request({ Url = url, Method = "GET" })
+			if response and response.Success then
+				return response.Body
+			end
+		end)
+	end
+
+	if http_request then
+		table.insert(runners, function()
+			local response = http_request({ Url = url, Method = "GET" })
+			if response and response.Success then
+				return response.Body
+			end
+		end)
+	end
+
+	if syn and syn.request then
+		table.insert(runners, function()
+			local response = syn.request({ Url = url, Method = "GET" })
+			if response and response.Success then
+				return response.Body
+			end
+		end)
+	end
+
+	if game and game.HttpGet then
+		table.insert(runners, function()
+			return game:HttpGet(url)
+		end)
+	end
+
+	if HttpService then
+		table.insert(runners, function()
+			return HttpService:GetAsync(url)
+		end)
+	end
+
+	for _, runner in ipairs(runners) do
+		local ok, body = pcall(runner)
+		if ok and isString(body) and #body > 1000 then
+			return body
+		end
+	end
+
+	return nil
+end
+
+local function showError(message)
+	local player = Players.LocalPlayer
+	if not player then
+		return
+	end
+
+	local playerGui = player:FindFirstChild("PlayerGui")
+	if not playerGui then
+		return
+	end
+
+	local old = playerGui:FindFirstChild("pastalend_error")
+	if old then
+		old:Destroy()
+	end
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "pastalend_error"
+	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = 1000000001
+	gui.Parent = playerGui
+
+	local frame = Instance.new("Frame")
+	frame.Name = "box"
+	frame.Size = UDim2.new(0, 360, 0, 92)
+	frame.Position = UDim2.new(0, 18, 0, 18)
+	frame.BackgroundColor3 = Color3.fromRGB(24, 25, 38)
+	frame.BackgroundTransparency = 0.08
+	frame.BorderSizePixel = 0
+	frame.Parent = gui
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = frame
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(92, 98, 126)
+	stroke.Transparency = 0.35
+	stroke.Thickness = 1
+	stroke.Parent = frame
+
+	local label = Instance.new("TextLabel")
+	label.Name = "text"
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.new(1, -20, 1, -18)
+	label.Position = UDim2.new(0, 10, 0, 9)
+	label.TextColor3 = Color3.fromRGB(214, 218, 230)
+	label.TextSize = 14
+	label.Font = Enum.Font.Arial
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextYAlignment = Enum.TextYAlignment.Top
+	label.TextWrapped = true
+	label.Text = "pastalend: " .. tostring(message)
+	label.Parent = frame
+end
+
+local player = Players.LocalPlayer
+while not player do
+	task.wait(0.2)
+	player = Players.LocalPlayer
+end
 
 local playerGui = player:WaitForChild("PlayerGui", 30)
 if not playerGui then
-	warn("[pastalend] PlayerGui not found")
+	showError("PlayerGui not found")
 	return
 end
 
-local loadedScreen = nil
-local ok, err = pcall(function()
-	local source = game:HttpGet(SOURCE_URL)
-	local chunk = (loadstring or load)(source)
-	if not chunk then
-		error("loadstring returned nil")
-	end
-	loadedScreen = chunk()
-end)
+local source = fetch(SOURCE_URL)
+if not source then
+	showError("failed to download source")
+	return
+end
 
-local expa = loadedScreen
-if not expa or expa.ClassName ~= "ScreenGui" then
+local chunk, compileError = (loadstring or load)(source)
+if not chunk then
+	showError("compile error: " .. tostring(compileError))
+	return
+end
+
+local ok, loaded = pcall(chunk)
+local expa = loaded
+
+if not expa or not expa:IsA("ScreenGui") then
 	expa = playerGui:FindFirstChild("expa")
 end
 
 if not expa then
-	local errGui = Instance.new("ScreenGui", playerGui)
-	errGui.Name = "pastalend_error"
-	errGui.ResetOnSpawn = false
-	errGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-
-	local label = Instance.new("TextLabel", errGui)
-	label.Name = "error"
-	label.BackgroundTransparency = 1
-	label.Position = UDim2.new(0, 18, 0, 18)
-	label.Size = UDim2.new(0, 340, 0, 48)
-	label.TextColor3 = Color3.fromRGB(196, 132, 132)
-	label.TextSize = 15
-	label.Font = Enum.Font.Arial
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.TextWrapped = true
-	label.Text = "pastalend load error: " .. tostring(err or "no gui")
+	if ok then
+		showError("gui was not created")
+	else
+		showError("runtime error: " .. tostring(loaded))
+	end
 	return
 end
 
@@ -54,6 +163,7 @@ if expa:FindFirstChild("circle_toggle") then
 end
 
 local baza = expa:FindFirstChild("baza")
+local target = baza or expa
 
 local btn = Instance.new("TextButton")
 btn.Name = "circle_toggle"
@@ -91,10 +201,6 @@ local dotCorner = Instance.new("UICorner")
 dotCorner.CornerRadius = UDim.new(1, 0)
 dotCorner.Parent = dot
 
-local function target()
-	return baza or expa
-end
-
 local function updateDot(isOpen)
 	if isOpen then
 		dot.BackgroundColor3 = Color3.fromRGB(126, 132, 154)
@@ -104,9 +210,8 @@ local function updateDot(isOpen)
 end
 
 btn.MouseButton1Click:Connect(function()
-	local t = target()
-	t.Visible = not t.Visible
-	updateDot(t.Visible)
+	target.Visible = not target.Visible
+	updateDot(target.Visible)
 end)
 
-updateDot(target().Visible)
+updateDot(target.Visible)
