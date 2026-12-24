@@ -1,4 +1,4 @@
---[[ pastalend loader v2 ]]
+--[[ pastalend loader v3 ]]
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 
@@ -9,33 +9,42 @@ local function isString(v)
 	return type(v) == "string"
 end
 
+local function fetchBody(response)
+	if isString(response) then
+		return response
+	end
+
+	if response and response.Success then
+		return response.Body
+	end
+
+	return nil
+end
+
 local function fetch(url)
 	local runners = {}
 
 	if request then
 		table.insert(runners, function()
-			local response = request({ Url = url, Method = "GET" })
-			if response and response.Success then
-				return response.Body
-			end
+			return fetchBody(request({ Url = url, Method = "GET" }))
 		end)
 	end
 
 	if http_request then
 		table.insert(runners, function()
-			local response = http_request({ Url = url, Method = "GET" })
-			if response and response.Success then
-				return response.Body
-			end
+			return fetchBody(http_request({ Url = url, Method = "GET" }))
+		end)
+	end
+
+	if http_get then
+		table.insert(runners, function()
+			return fetchBody(http_get(url))
 		end)
 	end
 
 	if syn and syn.request then
 		table.insert(runners, function()
-			local response = syn.request({ Url = url, Method = "GET" })
-			if response and response.Success then
-				return response.Body
-			end
+			return fetchBody(syn.request({ Url = url, Method = "GET" }))
 		end)
 	end
 
@@ -45,7 +54,7 @@ local function fetch(url)
 		end)
 	end
 
-	if HttpService then
+	if HttpService and HttpService.GetAsync then
 		table.insert(runners, function()
 			return HttpService:GetAsync(url)
 		end)
@@ -59,6 +68,32 @@ local function fetch(url)
 	end
 
 	return nil
+end
+
+local function startThread(fn)
+	if task and task.spawn then
+		task.spawn(fn)
+	elseif spawn then
+		spawn(fn)
+	else
+		coroutine.wrap(fn)()
+	end
+end
+
+local function getVisible(obj)
+	if obj:IsA("ScreenGui") then
+		return obj.Enabled
+	end
+
+	return obj.Visible
+end
+
+local function setVisible(obj, value)
+	if obj:IsA("ScreenGui") then
+		obj.Enabled = value
+	else
+		obj.Visible = value
+	end
 end
 
 local function showError(message)
@@ -142,27 +177,86 @@ if not chunk then
 	return
 end
 
-local ok, loaded = pcall(chunk)
-local expa = loaded
+local finished = false
+local runError = nil
+local runResult = nil
 
-if not expa or not expa:IsA("ScreenGui") then
-	expa = playerGui:FindFirstChild("expa")
+startThread(function()
+	local ok, value = pcall(chunk)
+	finished = true
+
+	if ok then
+		runResult = value
+	else
+		runError = value
+	end
+end)
+
+local expa = nil
+
+for _ = 1, 150 do
+	if runResult and runResult:IsA("ScreenGui") then
+		expa = runResult
+		break
+	end
+
+	local found = playerGui:FindFirstChild("expa")
+	if found and found:IsA("ScreenGui") then
+		expa = found
+		break
+	end
+
+	if finished and runError then
+		break
+	end
+
+	task.wait(0.1)
 end
 
 if not expa then
-	if ok then
+	if runError then
+		showError("runtime error: " .. tostring(runError))
+	elseif finished then
 		showError("gui was not created")
 	else
-		showError("runtime error: " .. tostring(loaded))
+		showError("load timeout")
 	end
+
 	return
 end
 
-if expa:FindFirstChild("circle_toggle") then
-	return
-end
+expa.Enabled = true
 
 local baza = expa:FindFirstChild("baza")
+if baza then
+	baza.Visible = true
+end
+
+local circleExists = expa:FindFirstChild("circle_toggle") ~= nil
+local ticks = 0
+
+while not circleExists and not finished and ticks < 50 do
+	task.wait(0.1)
+	ticks = ticks + 1
+	circleExists = expa:FindFirstChild("circle_toggle") ~= nil
+end
+
+if circleExists then
+	return
+end
+
+local toggleGui = playerGui:FindFirstChild("pastalend_toggle")
+if toggleGui then
+	return
+end
+
+toggleGui = Instance.new("ScreenGui")
+toggleGui.Name = "pastalend_toggle"
+toggleGui.ResetOnSpawn = false
+toggleGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+toggleGui.DisplayOrder = 1000000000
+toggleGui.Parent = playerGui
+
 local target = baza or expa
 
 local btn = Instance.new("TextButton")
@@ -175,7 +269,7 @@ btn.BorderSizePixel = 0
 btn.Text = ""
 btn.AutoButtonColor = false
 btn.ZIndex = 1000000000
-btn.Parent = expa
+btn.Parent = toggleGui
 
 local corner = Instance.new("UICorner")
 corner.CornerRadius = UDim.new(1, 0)
@@ -210,8 +304,9 @@ local function updateDot(isOpen)
 end
 
 btn.MouseButton1Click:Connect(function()
-	target.Visible = not target.Visible
-	updateDot(target.Visible)
+	local newState = not getVisible(target)
+	setVisible(target, newState)
+	updateDot(newState)
 end)
 
-updateDot(target.Visible)
+updateDot(getVisible(target))

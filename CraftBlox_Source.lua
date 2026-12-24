@@ -10,6 +10,7 @@
 -- Instances: 513 | Scripts: 108 | Modules: 0 | Tags: 0
 local G2L = {};
 
+-- wait for player load
 repeat task.wait() until game:GetService("Players").LocalPlayer;
 repeat task.wait() until game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui");
 
@@ -11945,6 +11946,8 @@ local script = G2L["1ff"];
 end;
 task.spawn(C_1ff);
 
+
+-- [circle toggle] open/close window button
 pcall(function()
 	local screenGui = G2L["1"];
 	local mainFrame = G2L["2"];
@@ -12005,3 +12008,5 @@ pcall(function()
 
 	updateDot(mainFrame.Visible);
 end);
+
+return G2L["1"], require;
