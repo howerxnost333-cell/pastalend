@@ -811,7 +811,7 @@ local espObjects = {}
 local function removeDrawing(d)
 	if d then
 		pcall(function()
-	\t	d:Remove()
+	t	d:Remove()
 		end)
 	end
 end
